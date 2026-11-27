@@ -16,12 +16,14 @@ on:
     branches: [main]
     paths:
       - keyboards/keychron/q5_max/ansi_encoder/keymaps/via/cheatsheet.html
+      - keyboards/keychron/q5_max/ansi_encoder/keymaps/via/manifest.webmanifest
       - .github/workflows/pages.yml
   workflow_dispatch:
 
 env:
   PAGES: |
     keyboards/keychron/q5_max/ansi_encoder/keymaps/via/cheatsheet.html cheatsheet/index.html
+    keyboards/keychron/q5_max/ansi_encoder/keymaps/via/manifest.webmanifest cheatsheet/manifest.webmanifest
 
 jobs:
   publish:
