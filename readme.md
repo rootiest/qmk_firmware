@@ -11,7 +11,8 @@ top of it.
   (ansi_encoder, `via` keymap) — main daily driver. Custom chorded Unicode
   input (Greek letters, math symbols) with a generated
   [cheatsheet](https://pages.rootiest.dev/qmk_firmware/cheatsheet/)
-  (source: [`cheatsheet.html`](/keyboards/keychron/q5_max/ansi_encoder/keymaps/via/cheatsheet.html)),
+  (source: [`cheatsheet.html`](/keyboards/keychron/q5_max/ansi_encoder/keymaps/via/cheatsheet.html);
+  install it as the "Keyboard" app from [qmk.rootiest.fyi](https://qmk.rootiest.fyi/)),
   autocorrect, tap-dance, a bidirectional Raw HID protocol, and custom RGB
   indicators.
 * **[Keychron K17 Max](/keyboards/keychron/k17_max/ansi_encoder/rgb/keymaps/via/)**
