@@ -201,6 +201,44 @@ nav a:hover { text-decoration: underline; }
 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--led); border: 1px solid var(--line); margin-right: 4px; }
 footer { font-size: 0.85rem; color: var(--muted); }
 footer a { color: var(--accent); font-weight: 600; }
+/* ---- Key list (narrow screens) ----------------------------------------- */
+/* Below the breakpoint the keyboard drawing is replaced by a searchable list of keys,
+   grouped by keyboard row, for the selected layer (or for every layer while searching). */
+.narrow, .keyfind, .keylist { display: none; }
+.keylist { gap: 18px; }
+.keylist h3 { font: 600 0.75rem/1 var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); margin: 0 0 6px; display: flex; align-items: center; gap: 8px; }
+.keylist h3 i { width: 10px; height: 10px; border-radius: 50%; background: var(--led); }
+.keylist ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.keylist li {
+  --cat: var(--line);
+  display: grid; grid-template-columns: 4.6rem 1fr; gap: 10px; align-items: center;
+  background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--cat); border-radius: 8px; padding: 5px 10px; min-height: 44px;
+}
+.keylist li kbd { justify-self: start; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.keylist li b { display: block; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+.keylist li span { display: block; font-size: 0.85rem; color: var(--muted); line-height: 1.3; overflow-wrap: anywhere; }
+.keylist li.trans b { font-weight: 400; color: var(--muted); }
+.keylist .hidden-note, .keylist .empty { font-size: 0.85rem; color: var(--muted); padding: 0; text-align: left; }
+.keyfind { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--bg); padding-block: 10px; gap: 8px; align-items: center; }
+.keyfind .search input { font-size: 1rem; padding: 10px 0; }
+
+/* Grid and flex children may shrink below their content, so nothing pushes the page wider than a phone. */
+.wrap > *, .stack > *, .layers > *, .finder > *, .search { min-width: 0; }
+
+@media (max-width: 760px) {
+  body { margin: 0; }
+  .wrap { padding: 20px 16px calc(48px + env(safe-area-inset-bottom, 0px)); gap: 32px; }
+  .wide, #kbtheme, .board, .keyinfo, .legend { display: none; }
+  .narrow { display: inline; }
+  .keyfind { display: flex; }
+  .keylist { display: grid; }
+  /* While searching, results span every layer, so the layer controls step aside. */
+  .layers.searching .tabs, .layers.searching .layer-meta, .layers.searching .opts { display: none; }
+  .layer-meta { font-size: 0.9rem; }
+  .tab { padding: 6px 11px; }
+  .search input { font-size: 1rem; }
+  .search kbd { display: none; }
+}
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 
@@ -213,10 +251,17 @@ footer a { color: var(--accent); font-weight: 600; }
 
   <section id="layers" class="layers">
     <h2>Layer maps</h2>
+    <div class="keyfind">
+      <label class="search" for="kq">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+        <input id="kq" type="search" autocomplete="off" spellcheck="false" placeholder="Find a key or action — e.g. volume, lock" aria-label="Search keys on every layer">
+      </label>
+      <span class="count" id="kcount"></span>
+    </div>
     <div class="tabs" id="tabs" role="tablist" aria-label="Layers"></div>
     <div class="layer-meta" id="layermeta"></div>
     <div class="opts">
-      <label for="dim"><input type="checkbox" id="dim" checked> Fade keys identical to Base</label>
+      <label for="dim"><input type="checkbox" id="dim" checked> <span><span class="wide">Fade</span><span class="narrow">Hide</span> keys identical to Base</span></label>
       <div class="legend" id="legend"></div>
     </div>
     <div class="seg" id="kbtheme" role="group" aria-label="Keyboard colourway">
@@ -224,6 +269,7 @@ footer a { color: var(--accent); font-weight: 600; }
       <button type="button" data-kb="dark" aria-pressed="false">Dark</button>
     </div>
     <div class="board" id="board" data-kb="light"><div class="case"><div class="kb" id="kb"></div></div></div>
+    <div class="keylist" id="keylist" aria-live="polite"></div>
     <div class="keyinfo" id="keyinfo"><span class="muted">Hover or focus a key for details.</span></div>
   </section>
 
@@ -409,6 +455,12 @@ function render() {
   $("results").innerHTML = shown.length ? shown.map(tile).join("")
     : `<p class="empty">No symbol matches “${esc(q)}”. Try a name like “arrow” or “integral”.</p>`;
 }
+// A shorter hint fits the narrow search box.
+const NARROW = matchMedia("(max-width: 760px)");
+const qHint = $("q").placeholder;
+const fitHint = () => { $("q").placeholder = NARROW.matches ? "Search symbols — e.g. arrow, ≤" : qHint; };
+NARROW.addEventListener("change", fitHint);
+fitHint();
 $("q").addEventListener("input", render);
 $("q").addEventListener("keydown", (e) => {
   if (e.key === "Enter" && shown[0]) copy(shown[0].out);
@@ -495,8 +547,75 @@ function keyHTML(k, i, layer) {
     <div style="${cat ? `--cat:${cat}` : ""}"><span class="s">${esc(shownKey.s || "")}</span><span class="l">${esc(shownKey.l || "")}</span></div></div>`;
 }
 
+// ---- Key list (narrow screens) -------------------------------------------------
+const ROWS = ["Function row", "Number row", "Top row", "Home row", "Shift row", "Bottom row"];
+const rowOf = (k) => Math.min(ROWS.length - 1, Math.floor(k.y));
+const ORDER = base.keys.map((k, i) => i).filter((i) => i !== KNOB)
+  .sort((a, b) => rowOf(base.keys[a]) - rowOf(base.keys[b]) || base.keys[a].x - base.keys[b].x);
+const capName = (i) => base.keys[i].l || base.keys[i].d;
+
+// One list entry: the physical key (its Base legend) and what it does on layer l.
+function keyItem(l, i) {
+  const k = l.keys[i];
+  const b = base.keys[i];
+  const cat = k.t ? "" : k.to ? LED[k.to] : k.c && k.c !== "mod" ? `var(${CAT[k.c][1]})` : "";
+  const what = k.t
+    ? `<b>Same as Base</b><span>${esc(b.d)}</span>`
+    : `<b>${esc(k.l || k.d)}</b>${k.d && k.d !== k.l ? `<span>${esc(k.d)}</span>` : ""}`;
+  return `<li class="${k.t ? "trans" : ""}"${cat ? ` style="--cat:${cat}"` : ""}><kbd title="${esc(b.d)}">${esc(capName(i))}</kbd><div>${what}</div></li>`;
+}
+function knobItems(l) {
+  const press = l.keys[KNOB].t ? base.keys[KNOB] : l.keys[KNOB];
+  return [["Turn ↺", l.enc[0]], ["Turn ↻", l.enc[1]], ["Press", press.d]]
+    .map(([a, v]) => `<li><kbd>${a}</kbd><div><b>${esc(v)}</b></div></li>`).join("");
+}
+const differs = (l, i) => l === base || !(l.keys[i].t || l.keys[i].kc === base.keys[i].kc);
+
+function drawList() {
+  const q = $("kq").value.trim().toLowerCase();
+  $("layers").classList.toggle("searching", !!q);
+  let html = "", hits = 0;
+  if (q) {
+    // Search every layer; keys that only repeat Base are skipped so each binding shows once.
+    const words = q.split(/\s+/);
+    for (const l of layers) {
+      const items = ORDER.filter((i) => differs(l, i)).filter((i) => {
+        const k = l.keys[i];
+        const hay = [capName(i), k.l, k.d, k.kc, l.name].join(" ").toLowerCase();
+        return words.every((w) => hay.includes(w));
+      });
+      const knob = [l.enc[0], l.enc[1], "knob"].join(" ").toLowerCase();
+      const knobHit = words.every((w) => knob.includes(w));
+      hits += items.length + (knobHit ? 1 : 0);
+      if (items.length || knobHit) {
+        html += `<div><h3 style="--led:${l.led}"><i></i>${esc(l.name)}</h3><ul>${
+          items.map((i) => keyItem(l, i)).join("")}${knobHit ? knobItems(l) : ""}</ul></div>`;
+      }
+    }
+    $("kcount").textContent = `${hits} found`;
+    $("keylist").innerHTML = html || `<p class="empty">No key matches “${esc(q)}”.</p>`;
+    return;
+  }
+  const l = layers[current];
+  const hide = l !== base && $("dim").checked;
+  let hidden = 0;
+  ROWS.forEach((name, r) => {
+    const idx = ORDER.filter((i) => rowOf(base.keys[i]) === r);
+    const items = idx.filter((i) => !hide || differs(l, i));
+    hidden += idx.length - items.length;
+    if (items.length) html += `<div><h3>${name}</h3><ul>${items.map((i) => keyItem(l, i)).join("")}</ul></div>`;
+  });
+  html += `<div><h3>Knob</h3><ul>${knobItems(l)}</ul></div>`;
+  if (hidden) html += `<p class="hidden-note">${hidden} keys do the same as on Base and are hidden. Untick “Hide keys identical to Base” to list them.</p>`;
+  $("kcount").textContent = "";
+  $("keylist").innerHTML = html;
+}
+$("kq").addEventListener("input", drawList);
+$("kq").addEventListener("keydown", (e) => { if (e.key === "Escape") { $("kq").value = ""; drawList(); } });
+
 function drawLayer() {
   const l = layers[current];
+  drawList();
   for (const t of $("tabs").children) t.setAttribute("aria-selected", +t.dataset.i === current);
   $("kb").innerHTML = l.keys.map((k, i) => keyHTML(k, i, l)).join("");
   const via = l.via.length
